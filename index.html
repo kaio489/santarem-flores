@@ -1909,7 +1909,7 @@ html.sp-lock, html.sp-lock body { overflow: hidden !important; }
       <nav class="footer__navigation" aria-label="Navegação do rodapé"><p class="footer__title">Encontre seu presente</p><a href="#buques" data-filter="__all">Todo o catálogo</a><a href="#buques" data-filter="__favs">Meus favoritos</a><a href="#recebimento">Entrega e retirada</a></nav>
       <div class="footer__contact"><p class="footer__title">Vamos conversar?</p><ul><li><a data-wa href="#"><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg><span data-wa-label>WhatsApp</span></a></li><li><a href="https://www.instagram.com/santarem_flores/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg><span>@santarem_flores</span></a></li></ul><div class="footer__social" hidden></div></div>
     </div>
-    <div class="footer__bottom"><p>© Santarém Flores · Todos os direitos reservados.</p><button id="replay-intro" type="button" aria-label="Rever abertura de 1,4 segundos">Rever abertura</button><a class="sf-entry" href="painel.html" rel="nofollow">Acesso da equipe</a></div>
+    <div class="footer__bottom"><p>© Santarém Flores · Todos os direitos reservados.</p><button id="replay-intro" type="button" aria-label="Rever abertura de 1,4 segundos">Rever abertura</button><a class="sf-entry" href="https://painel-adm-khaki.vercel.app/" rel="nofollow">Acesso da equipe</a></div>
   </div>
   <button class="rose" type="button" data-mode="down" aria-label="Ver os buquês">
     <svg class="rose__ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="rose__track" cx="32" cy="32" r="29"/><circle class="rose__bar" cx="32" cy="32" r="29"/></svg>
@@ -2640,13 +2640,16 @@ window.SF_SEED_PRODUCTS = [];
   const SF = window.SF; if (!SF) return;
   const { $, esc, BRL, plainName } = SF, DB = window.SF_DB, PAY = window.SF_PAY || { enabled: false };
   /* gateway futuro: window.SF_PAY = { enabled: true, start({ id, amount, method, name, phone }) -> { checkoutUrl } ou { pixCode } } */
+  // Taxa urbana aplicada pelo servidor em public.sf_taxa().
   const FEE = 20, KEY = 'sf-store:cart:v2', dlg = $('#order'), inner = $('#order-inner');
   let cart = [], S = { step: 'cart', f: { mode: '', ci: 'Santarém' }, lead: 0 };
   try { cart = JSON.parse(localStorage.getItem(KEY) || '[]').filter((x) => x && x.id); } catch (_) { cart = []; }
   const rpc = (fn, a) => fetch(DB.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: DB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(a || {}) })
     .then(async (r) => { const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || String(r.status)); return j; });
   const count = () => cart.reduce((t, x) => t + x.qty, 0), sub = () => cart.reduce((t, x) => t + (x.price || 0) * x.qty, 0);
-  const isDel = () => S.f.mode === 'delivery', total = () => sub() + (isDel() ? FEE : 0);
+  const isDel = () => S.f.mode === 'delivery';
+  const deliveryFee = () => isDel() ? FEE : 0;
+  const total = () => sub() + deliveryFee();
   const itemsText = () => cart.map((x) => (x.qty > 1 ? x.qty + '× ' : '') + x.name).join(', ');
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) { /* ignora */ } badge(); };
 
@@ -2666,7 +2669,7 @@ window.SF_SEED_PRODUCTS = [];
   if(savedProfile?.f)S.f={...S.f,...savedProfile.f};
   if(savedDraft?.f){S.f={...S.f,...savedDraft.f};S.lead=savedDraft.lead||0;S.requestId=savedDraft.requestId||null;S.leadSignature=savedDraft.leadSignature;}
   function persistCheckout(){clearTimeout(draftTimer);try{localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),f:S.f,lead:S.lead,requestId:S.requestId,leadSignature:S.leadSignature}));}catch(_){}}
-  function checkpoint(){if(S.step==='data')collect();persistCheckout();}
+  function checkpoint(){if(S.step==='done')return;if(S.step==='data')collect();persistCheckout();}
   function rememberCustomer(){
     const f={ci:'Santarém'};for(const key of ['name','phone','mode','ru','nu','ba','comp','ref','payment'])if(S.f[key])f[key]=S.f[key];
     try{localStorage.setItem(PROFILE_KEY,JSON.stringify({savedAt:Date.now(),f}));localStorage.removeItem(DRAFT_KEY);}catch(_){}return f;
@@ -2763,14 +2766,14 @@ window.SF_SEED_PRODUCTS = [];
   function rPay() {
     const del = isDel();
     shell('Resumo do pedido', `${esc(itemsText())}<br>${del ? 'Entrega em Santarém' : 'Retirada na loja'}`, `
-      <div class="oc__sum"><div><span>Produtos</span><b>${BRL.format(sub())}</b></div>${del ? `<div><span>Taxa de entrega (Santarém)</span><b>${BRL.format(FEE)}</b></div>` : ''}<div class="oc__sumt"><span>Total</span><b>${BRL.format(total())}</b></div></div>
+      <div class="oc__sum"><div><span>Produtos</span><b>${BRL.format(sub())}</b></div>${del ? `<div><span>Taxa de entrega (Santarém)</span><b>${BRL.format(deliveryFee())}</b></div>` : ''}<div class="oc__sumt"><span>Total</span><b>${BRL.format(total())}</b></div></div>
       <div class="oc__brief"><strong>${del?'Entrega':'Retirada'} agendada</strong>${esc(appointmentLabel())}<br><small>Horário de Santarém</small></div>
       <div class="oc__brief"><strong>Forma de pagamento</strong>${esc(S.f.payment)}<br><small>Aguardando confirmação da equipe.</small></div>`,
       '<button class="oc__go oc__go--wa" type="button" data-act="pay" data-m="atend">Finalizar com a equipe no WhatsApp</button><button class="oc__back" type="button" data-act="tdata">← Voltar aos dados</button>');
   }
 
-  function rDone(id) {
-    shell('Pedido registrado! 🌸', '', `<div class="oc__done"><p>Seu pedido <strong>${esc(id)}</strong> foi registrado.</p><p>Seu período foi registrado. Um atendente vai finalizar o pagamento com você pelo WhatsApp. 💬</p><p>Se a conversa não abriu, toque no botão abaixo.</p></div>`, `<a class="oc__go oc__go--wa" target="_blank" rel="noopener" href="${waLink(id)}">Abrir WhatsApp</a><button class="oc__ghost" type="button" data-act="close">Fechar</button>`);
+  function rDone(id, whatsappUrl) {
+    shell('Pedido registrado! 🌸', '', `<div class="oc__done"><p>Seu pedido <strong>${esc(id)}</strong> foi registrado.</p><p>Seu período foi registrado. Um atendente vai finalizar o pagamento com você pelo WhatsApp. 💬</p><p>Se a conversa não abriu, toque no botão abaixo.</p></div>`, `<a class="oc__go oc__go--wa" target="_blank" rel="noopener" href="${esc(whatsappUrl)}">Abrir WhatsApp</a><button class="oc__ghost" type="button" data-act="close">Fechar</button>`);
   }
 
   /* ---------- lógica ---------- */
@@ -2810,13 +2813,12 @@ window.SF_SEED_PRODUCTS = [];
     leadPending = rpc('sf_lead_criar_periodo', { p: payload }).then(j => { if (typeof j === 'number') { S.lead = j; S.leadSignature = signature;persistCheckout(); } return S.lead; }).catch(() => S.lead || 0).finally(() => { leadPending = null; });
     return await leadPending;
   }
-  function waNum() { const a = document.querySelector('[data-wa]'), m = a && /wa\.me\/(\d+)/.exec(a.href || ''); return m ? m[1] : ''; }
-  function waLink(id) {
+  function orderWhatsAppLink(id) {
     const f = S.f, del = isDel();
     const [period, date] = (f.period || '').split('|');
     const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date.slice(8) + '/' + date.slice(5, 7) + '/' + date.slice(0, 4) : '';
     const periodLabel = period === 'manha' ? 'Manhã — das 08h às 12h' : period === 'tarde' ? 'Tarde — das 13h às 21h' : '';
-    const L = ['🌷 *NOVO PEDIDO — SANTARÉM FLORES*', '',
+    const L = ['🌷 *NOVO PEDIDO — SANTARÉM FLORES*', 'Pedido: ' + id, '',
       '🛍️ *PRODUTOS*',
       ...cart.map(x => '• ' + x.qty + 'x ' + x.name + ' — ' + BRL.format((x.price || 0) * x.qty)),
       '',
@@ -2839,24 +2841,45 @@ window.SF_SEED_PRODUCTS = [];
       L.push('Bairro: ' + f.ba, 'Cidade: ' + (f.ci || 'Santarém'));
       if (f.ref) L.push('Referência: ' + f.ref);
     }
-    L.push('', '💳 *FORMA DE PAGAMENTO*', f.payment, '', '💰 *TOTAL: ' + BRL.format(total()) + '*');
+    L.push('', '💳 *FORMA DE PAGAMENTO*', f.payment, '', 'Subtotal dos produtos: ' + BRL.format(sub()));
+    L.push(del ? '🛵 *Frete:* ' + BRL.format(deliveryFee()) : '🏪 *Retirada:* sem frete');
+    L.push('💰 *TOTAL: ' + BRL.format(total()) + '*');
     if (del && f.anon) L.push('', '🔒 Entregar de forma anônima.');
     if (f.note && f.note.trim()) L.push('', '💌 *CARTÃO COM MENSAGEM*', '(escrever exatamente como abaixo)', '', '────────────────', f.note, '────────────────');
-    return 'https://wa.me/' + waNum() + '?text=' + encodeURIComponent(L.join('\n'));
+    const message = L.join('\n');
+    // Preserva emojis completos e evita falha se um campo tiver um substituto UTF-16 isolado.
+    const safeMessage = Array.from(message, (character) =>
+      /^[\uD800-\uDFFF]$/.test(character) ? '\uFFFD' : character).join('');
+    return SF.waLink(safeMessage);
   }
-  async function send(m, btn) {
+  let sendingOrder = false;
+  dlg.addEventListener('cancel', (event) => { if (sendingOrder) event.preventDefault(); });
+  async function send(btn) {
+    if (sendingOrder) return;
+    sendingOrder = true;
     const f = S.f, del = isDel(), addr = f.ru ? f.ru + ', ' + f.nu + (f.comp ? ' ' + f.comp : '') + ' - ' + f.ba + ', ' + (f.ci || 'Santarém') + (f.ref ? ' (' + f.ref + ')' : '') : '';
     const label = f.payment;
     const t0 = btn && btn.innerHTML; if (btn) { btn.disabled = true; btn.innerHTML = '<b>Enviando…</b>'; }
+    // Abre durante o clique para que o navegador possa autorizar a nova aba.
+    let whatsappTab = null;
+    try {
+      whatsappTab = window.open('about:blank', '_blank');
+      if (whatsappTab) whatsappTab.opener = null;
+    } catch (_) { /* O link da confirmação continua disponível. */ }
     try {
       persistCheckout();await leadNow(true);
       const id = await rpc('sf_criar_pedido_periodo', { p: { c: f.name, t: f.phone, i: itemsText(), v: sub(), p: label, e: del ? 'Entrega' : 'Retirada', ...schedulePayload(), a: del ? addr : '', ru: f.ru, nu: f.nu, ba: f.ba, m: f.note, an: del && !!f.anon, rn: f.rn, rt: f.rt, loja: 'sf', request_id: checkoutId(), lead: S.lead || undefined, itens: cart.map((x) => ({ n: x.name, q: x.qty, p: x.price || 0 })) } });
-      window.open(waLink(id), '_blank', 'noopener');
-      rDone(id);const profile=rememberCustomer();S.step='done';cart=[];save();S.lead=0;S.requestId=null;S.leadSignature=null;S.f=profile;
+      const whatsappUrl = orderWhatsAppLink(id);
+      rDone(id, whatsappUrl);
+      const profile=rememberCustomer();S.step='done';cart=[];save();S.lead=0;S.requestId=null;S.leadSignature=null;S.f=profile;
+      try { if (whatsappTab && !whatsappTab.closed) whatsappTab.location.replace(whatsappUrl); } catch (_) { /* Usa o link da confirmação. */ }
     } catch (ex) {
+      if (whatsappTab && !whatsappTab.closed) whatsappTab.close();
       if(/periodo_indisponivel|periodo_invalido|antecedencia|agendamento_obrigatorio|data_invalida/.test(ex.message)){S.step='data';S.dataPart='contact';S.f.period='';rData();return err('Este período já encerrou. Escolha Manhã ou Tarde novamente e confira o dia indicado.');}
       console.error('[pedido]', ex); if (btn) { btn.disabled = false; btn.innerHTML = t0; }
       err(/pedido_ja_recebido/.test(ex.message) ? 'Este pedido já está no painel. Combine alterações com a equipe pelo WhatsApp.' : /pedido_cancelado/.test(ex.message) ? 'Este pedido foi cancelado. Fale com a equipe para fazer um novo pedido.' : /limite/.test(ex.message) ? 'Muitos pedidos deste telefone em pouco tempo. Tente mais tarde.' : 'Não foi possível enviar o pedido agora. Tente novamente.');
+    } finally {
+      sendingOrder = false;
     }
   }
 
@@ -2874,7 +2897,7 @@ window.SF_SEED_PRODUCTS = [];
 
   });
   inner.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-act]'); if (!a) return; const act = a.dataset.act, i = +a.dataset.i;
+    const a = e.target.closest('[data-act]'); if (!a || sendingOrder) return; const act = a.dataset.act, i = +a.dataset.i;
     if (act === 'close') dlg.close();
     else if (act === 'inc') { cart[i].qty = Math.min(20, cart[i].qty + 1); save(); rCart(); }
     else if (act === 'dec') { cart[i].qty = Math.max(1, cart[i].qty - 1); save(); rCart(); }
@@ -2885,7 +2908,7 @@ window.SF_SEED_PRODUCTS = [];
     else if(act==='tdelivery'){collect();const v=validate(true);if(v.bad.length){mark(v.bad);return err(v.msg);}S.dataPart='delivery';rData();}
     else if (act === 'tcart') { collect(); S.step = 'cart'; rCart(); }
     else if (act === 'tpay') { collect(); const v = validate(); if (v.bad.length) { mark(v.bad); return err(v.msg); } S.step = 'pay'; leadNow(); rPay(); }
-    else if (act === 'pay') send(a.dataset.m, a);
+    else if (act === 'pay') send(a);
   });
 })();
 </script>
